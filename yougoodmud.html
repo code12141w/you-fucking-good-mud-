@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manjeet</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{background:transparent;color:#fff;font-family:Segoe UI;overflow:hidden;height:100vh}
+    #menu{
+      position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+      width:560px;height:680px;background:transparent;
+      border:3px solid #ff1744;border-radius:22px;
+      box-shadow:0 0 90px rgba(255,23,68,0.7);overflow:hidden;display:none;
+    }
+    #top{
+      background:linear-gradient(90deg,#ff1744,#c62828,#ff1744);
+      padding:22px;font-size:30px;font-weight:900;text-align:center;
+      border-radius:19px 19px 0 0;letter-spacing:3px;
+    }
+    #content{display:flex;height:calc(100% - 74px)}
+    #sidebar{width:250px;background:rgba(20,20,35,0.92);padding:20px 0;overflow-y:auto}
+    #main{flex:1;padding:25px;overflow-y:auto;background:rgba(15,15,30,0.6)}
+
+    .mitem, .el{
+      padding:18px 32px;font-size:17px;position:relative;
+      transition:all .2s;border-left:5px solid transparent;cursor:pointer;
+    }
+    .mitem:hover,.el:hover{background:rgba(255,23,68,0.25)}
+    .mitem.active,.el.active{
+      background:rgba(255,23,68,0.25);
+      border-left-color:#ff1744;
+    }
+    /* RED CIRCLE THAT ACTUALLY MOVES */
+    .mitem.active::before, .el.active::before{
+      content:"";
+      position:absolute;left:14px;top:50%;transform:translateY(-50%);
+      width:14px;height:14px;background:#ff1744;
+      border-radius:50%;box-shadow:0 0 20px #ff1744;
+    }
+    .mitem span, .el span{float:right;font-weight:bold;opacity:0.8}
+    #path{color:#ff1744;font-size:16px;margin-bottom:15px}
+  </style>
+</head>
+<body>
+<div id="menu">
+  <div id="top">Manjeet</div>
+  <div id="content">
+    <div id="sidebar"></div>
+    <div id="main">
+      <div id="path">Manjeet</div>
+      <div id="elements"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const menu = document.getElementById('menu');
+  const sidebar = document.getElementById('sidebar');
+  const elements = document.getElementById('elements');
+  const path = document.getElementById('path');
+
+  let state = { visible:false, path:['Manjeet'], items:[], hovered:0 };
+
+  window.addEventListener('message', e => {
+    const d = e.data;
+    if (d.action === 'showUI') {
+      state.visible = d.visible;
+      menu.style.display = state.visible ? 'block' : 'none';
+      if (state.visible) {
+        state.path = d.path || ['Manjeet'];
+        state.items = d.elements || [];
+        state.hovered = Math.max(0, Math.min(d.index||0, state.items.length-1));
+        render();
+      }
+    }
+    if (d.action === 'updateElements') {
+      state.items = d.elements || state.items;
+      state.hovered = Math.max(0, Math.min(d.index??state.hovered, state.items.length-1));
+      state.path = d.path || state.path;
+      render();
+    }
+  });
+
+  function render() {
+    path.textContent = state.path.join(' > ');
+    sidebar.style.display = state.path.length === 1 ? 'block' : 'none';
+
+    // === MAIN SIDEBAR ===
+    if (state.path.length === 1) {
+      sidebar.innerHTML = '';
+      state.items.forEach((it,i) => {
+        const div = document.createElement('div');
+        div.className = 'mitem' + (i===state.hovered?' active':'');
+        div.innerHTML = it.label + (it.type==='menu'?' <span>></span>':'');
+        sidebar.appendChild(div);
+      });
+    }
+
+    // === SUBMENU ITEMS ===
+    elements.innerHTML = '';
+    state.items.forEach((it,i) => {
+      const el = document.createElement('div');
+      el.className = 'el' + (i===state.hovered?' active':'');
+      if (it.type==='menu') el.innerHTML = it.label + ' >';
+      else el.textContent = it.label;
+      elements.appendChild(el);
+    });
+  }
+
+  // === KEYBOARD – RED CIRCLE MOVES 100% GUARANTEED ===
+  document.addEventListener('keydown', e => {
+    if (!state.visible || state.items.length === 0) return;
+
+    // Remove active class from everything first
+    document.querySelectorAll('.mitem,.el').forEach(x => x.classList.remove('active'));
+
+    if (e.key === 'ArrowDown') {
+      state.hovered = (state.hovered + 1) % state.items.length;
+    }
+    if (e.key === 'ArrowUp') {
+      state.hovered = (state.hovered - 1 + state.items.length) % state.items.length;
+    }
+
+    // Add active class only to the current item
+    if (state.path.length === 1) {
+      const items = sidebar.querySelectorAll('.mitem');
+      if (items[state.hovered]) items[state.hovered].classList.add('active');
+    } else {
+      const items = elements.querySelectorAll('.el');
+      if (items[state.hovered]) items[state.hovered].classList.add('active');
+    }
+
+    if (e.key === 'Enter') parent.postMessage({action:'select', index:state.hovered}, '*');
+    if (e.key === 'Backspace' || e.key === 'Escape') parent.postMessage({action:'back'}, '*');
+
+    e.preventDefault();
+  });
+</script>
+</body>
+</html>
